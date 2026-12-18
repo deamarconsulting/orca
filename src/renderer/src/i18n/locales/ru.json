@@ -24076,7 +24076,6 @@
         "idleCompaction": "Контекст сжат в простое",
         "harnessSwitched": "Сменился агент: {{from}} → {{to}}",
         "changedFromCli": "Изменено из командной строки · {{when}}",
-        "changedInSettings": "Изменено в настройках · {{when}}",
         "changedInChat": "Изменено в этом чате · {{when}}",
         "changedAt": "Изменено · {{when}}",
         "automaticSwitchMoved": "Переключено на {{account}}",

@@ -23388,7 +23388,6 @@
         "orcaStopRebootUnnamed": "The remote server restarted while this response was in progress.",
         "harnessSwitched": "Switched from {{from}} to {{to}}",
         "changedFromCli": "Changed from the command line · {{when}}",
-        "changedInSettings": "Changed in Settings · {{when}}",
         "changedInChat": "Changed in this chat · {{when}}",
         "changedAt": "Changed · {{when}}",
         "compactionTokens": "{{before}} → {{after}} tokens",

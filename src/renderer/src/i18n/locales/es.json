@@ -23207,7 +23207,6 @@
         "idleCompaction": "Contexto compactado en inactividad",
         "harnessSwitched": "Se cambió de {{from}} a {{to}}",
         "changedFromCli": "Cambiado desde la línea de comandos · {{when}}",
-        "changedInSettings": "Cambiado en Ajustes · {{when}}",
         "changedInChat": "Cambiado en este chat · {{when}}",
         "changedAt": "Cambiado · {{when}}",
         "automaticSwitchMoved": "Movido a {{account}}",

@@ -22635,7 +22635,6 @@
         "codexModelRerouted": "Codex 已切换模型：{{from}} → {{to}}。",
         "harnessSwitched": "已从 {{from}} 切换到 {{to}}",
         "changedFromCli": "已从命令行更改 · {{when}}",
-        "changedInSettings": "已在设置中更改 · {{when}}",
         "changedInChat": "已在此聊天中更改 · {{when}}",
         "changedAt": "已更改 · {{when}}"
       },

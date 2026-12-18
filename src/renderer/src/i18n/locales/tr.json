@@ -23318,7 +23318,6 @@
         "idleCompaction": "Bağlam boştayken sıkıştırıldı",
         "harnessSwitched": "{{from}} ajanından {{to}} ajanına geçildi",
         "changedFromCli": "Komut satırından değiştirildi · {{when}}",
-        "changedInSettings": "Ayarlar'da değiştirildi · {{when}}",
         "changedInChat": "Bu sohbette değiştirildi · {{when}}",
         "changedAt": "Değiştirildi · {{when}}",
         "automaticSwitchMoved": "{{account}} hesabına geçildi",

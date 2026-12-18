@@ -22735,7 +22735,6 @@
         "idleCompaction": "アイドル中にコンテキストを圧縮しました",
         "harnessSwitched": "{{from}} から {{to}} に切り替えました",
         "changedFromCli": "コマンドラインから変更 · {{when}}",
-        "changedInSettings": "設定で変更 · {{when}}",
         "changedInChat": "このチャットで変更 · {{when}}",
         "changedAt": "変更 · {{when}}",
         "automaticSwitchMoved": "{{account}} に切り替えました",

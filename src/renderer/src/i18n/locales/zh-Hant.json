@@ -23368,7 +23368,6 @@
         "idleCompaction": "閒置時已壓縮上下文",
         "harnessSwitched": "已從 {{from}} 切換為 {{to}}",
         "changedFromCli": "已從命令列變更 · {{when}}",
-        "changedInSettings": "已在設定中變更 · {{when}}",
         "changedInChat": "已在此聊天中變更 · {{when}}",
         "changedAt": "已變更 · {{when}}",
         "automaticSwitchMoved": "已切換至 {{account}}",

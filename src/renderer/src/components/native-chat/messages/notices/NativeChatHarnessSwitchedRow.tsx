@@ -51,11 +51,6 @@ function changedWords(t: Translate, via: AgentSessionChangeSurface | undefined, 
       { when }
     )
   }
-  if (via === 'settings') {
-    return t('components.native-chat.notices.changedInSettings', 'Changed in Settings · {{when}}', {
-      when
-    })
-  }
   if (via === 'composer') {
     return t('components.native-chat.notices.changedInChat', 'Changed in this chat · {{when}}', {
       when

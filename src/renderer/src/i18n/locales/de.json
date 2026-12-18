@@ -23315,7 +23315,6 @@
         "idleCompaction": "Kontext im Leerlauf komprimiert",
         "harnessSwitched": "Von {{from}} zu {{to}} gewechselt",
         "changedFromCli": "Über die Befehlszeile geändert · {{when}}",
-        "changedInSettings": "In den Einstellungen geändert · {{when}}",
         "changedInChat": "In diesem Chat geändert · {{when}}",
         "changedAt": "Geändert · {{when}}",
         "automaticSwitchMoved": "Gewechselt zu {{account}}",

@@ -22765,7 +22765,6 @@
         "idleCompaction": "유휴 중 컨텍스트 압축됨",
         "harnessSwitched": "{{from}}에서 {{to}}(으)로 전환됨",
         "changedFromCli": "명령줄에서 변경됨 · {{when}}",
-        "changedInSettings": "설정에서 변경됨 · {{when}}",
         "changedInChat": "이 채팅에서 변경됨 · {{when}}",
         "changedAt": "변경됨 · {{when}}",
         "automaticSwitchMoved": "{{account}}(으)로 이동됨",
