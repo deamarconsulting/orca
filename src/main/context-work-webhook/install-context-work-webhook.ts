@@ -56,8 +56,14 @@ function eventFor(change: Moved, row: Row | null): ContextWorkWebhookEventName {
       return change.from === 'needs-you' ? 'agent.resumed' : 'agent.started'
     case 'needs-you':
       return 'agent.needs_input'
-    case 'rest':
-      return 'agent.ended'
+    case 'rest': {
+      // A turn the user stopped rests instead of reaching done; keep why it stopped.
+      const outcome = row?.mainAgent?.outcome
+      return row?.state === 'done' &&
+        (row.interrupted || outcome === 'cancellation' || outcome === 'superseded')
+        ? 'agent.interrupted'
+        : 'agent.ended'
+    }
     case 'done': {
       const outcome = row?.mainAgent?.outcome
       if (row?.sessionBoundary) {
@@ -77,6 +83,7 @@ function payloadFor(
   sources: ContextWorkWebhookSources,
   change: Moved,
   row: Row | null,
+  actorRow: Row | null,
   event: ContextWorkWebhookEventName
 ): { event: ContextWorkWebhookEventName; [field: string]: unknown } {
   const botId = sources.botOfPane?.(change.paneKey) ?? undefined
@@ -84,15 +91,15 @@ function payloadFor(
   return {
     event,
     actor: {
-      type: row?.orchestration ? 'worker' : botId ? 'bot' : 'agent',
-      agent: row?.agentType,
-      model: row?.model,
-      sessionId: row?.providerSession?.id,
-      orcaSessionId: row?.orcaSessionId ?? undefined,
+      type: actorRow?.orchestration ? 'worker' : botId ? 'bot' : 'agent',
+      agent: actorRow?.agentType,
+      model: actorRow?.model,
+      sessionId: actorRow?.providerSession?.id,
+      orcaSessionId: actorRow?.orcaSessionId ?? undefined,
       botId,
       paneKey: change.paneKey,
-      tabId: row?.tabId,
-      terminalHandle: row?.terminalHandle
+      tabId: actorRow?.tabId,
+      terminalHandle: actorRow?.terminalHandle
     },
     workspace: {
       ...workspace,
@@ -148,6 +155,7 @@ export function installContextWorkWebhook(
       now: Date.now,
       warn: (message) => console.warn(message)
     })
+  const lastRows = new Map<string, Row>()
   return sources.transitions.subscribe((change) => {
     // The webhook must never affect the agent: any failure here is swallowed.
     try {
@@ -155,8 +163,16 @@ export function installContextWorkWebhook(
         return
       }
       const row = sources.transitions.latestRow(change.paneKey)
+      if (row) {
+        if (lastRows.size >= 500) {
+          lastRows.delete(lastRows.keys().next().value as string)
+        }
+        lastRows.set(change.paneKey, row)
+      }
       const event = eventFor(change, row)
-      sender.emit(`pane:${change.paneKey}`, payloadFor(sources, change, row, event))
+      // Once the row is gone (agent ended) the last one still names who it was.
+      const actorRow = row ?? lastRows.get(change.paneKey) ?? null
+      sender.emit(`pane:${change.paneKey}`, payloadFor(sources, change, row, actorRow, event))
     } catch (error) {
       console.warn('[context-work-webhook] skipped a state change', error)
     }
