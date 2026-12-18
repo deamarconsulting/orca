@@ -6,6 +6,7 @@ import type {
 } from '../../../../shared/sidebar-list/feed-facts/workspace-activity-facts'
 import { worktreeIdentityKey } from '../../../../shared/worktree/id'
 import { SidebarClock } from '../sidebar-clock'
+import { installContextWorkWebhook } from '../../../context-work-webhook/install-context-work-webhook'
 import {
   WorkspaceActivityFactsProducer,
   type WorkspaceSurfaceActivity
@@ -20,6 +21,13 @@ export abstract class OrcaRuntimeWithWorkspaceActivityFacts extends OrcaRuntimeW
     readSurfaces: (worktreeId) => this.readWorkspaceSurfaceActivity(worktreeId),
     resolveTabWorktreeId: (tabId) => this.tabs.get(tabId)?.worktreeId,
     clock: this.sidebarClock
+  })
+
+  // Opt-in by env; nothing subscribes without CONTEXT_WORK_WEBHOOK_URL.
+  protected readonly contextWorkWebhook = installContextWorkWebhook({
+    transitions: this.agentTransitions,
+    listWorktrees: () => this.resolvedWorktrees.peek()?.worktrees,
+    getFolderWorkspaces: () => this.store?.getFolderWorkspaces?.() ?? []
   })
 
   getWorkspaceActivityFacts(): WorkspaceActivityFactsSnapshot {
