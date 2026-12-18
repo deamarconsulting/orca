@@ -1,30 +1,45 @@
-import type { AgentTransitionDetector } from '../agent-hooks/observations/agent-transition-detector'
+import type {
+  AgentPaneChange,
+  AgentTransitionDetector
+} from '../agent-hooks/observations/agent-transition-detector'
+import type { AgentStatusIpcPayload } from '../../shared/agent-status/contracts/agent-status-ipc-payload'
 import type { FolderWorkspace } from '../../shared/folder-workspaces/folder-workspace-types'
 import { parseWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import {
   ContextWorkWebhook,
   readContextWorkWebhookConfig,
-  type ContextWorkWebhookPayload
+  type ContextWorkWebhookEventName
 } from './context-work-webhook'
 
 type ListedWorktree = { id: string; path: string; branch: string }
+type Moved = Extract<AgentPaneChange, { kind: 'moved' }>
+type Row = AgentStatusIpcPayload
 
 export type ContextWorkWebhookSources = {
   transitions: Pick<AgentTransitionDetector, 'subscribe' | 'latestRow'>
   listWorktrees: () => readonly ListedWorktree[] | undefined
   getFolderWorkspaces?: () => readonly Pick<FolderWorkspace, 'id' | 'folderPath'>[]
+  botOfPane?: (paneKey: string) => string | null | undefined
 }
+
+const MAX_TEXT = 8_000
+
+const iso = (ms: number | undefined): string | undefined =>
+  ms === undefined ? undefined : new Date(ms).toISOString()
+
+const clip = (text: string | undefined): string | undefined =>
+  text && text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}…` : text
 
 function workspaceOf(
   sources: ContextWorkWebhookSources,
   workspaceKey: string
-): { workspacePath?: string; branch?: string } {
+): { path?: string; branch?: string } {
   const scope = parseWorkspaceKey(workspaceKey)
   if (scope?.type === 'folder') {
     const folder = sources
       .getFolderWorkspaces?.()
       .find((item) => item.id === scope.folderWorkspaceId)
-    return folder ? { workspacePath: folder.folderPath } : {}
+    return folder ? { path: folder.folderPath } : {}
   }
   const id = scope?.type === 'worktree' ? scope.worktreeId : workspaceKey
   const worktree = sources.listWorktrees()?.find((item) => item.id === id)
@@ -32,7 +47,86 @@ function workspaceOf(
     return {}
   }
   const branch = worktree.branch.replace(/^refs\/heads\//, '')
-  return { workspacePath: worktree.path, ...(branch ? { branch } : {}) }
+  return { path: worktree.path, ...(branch ? { branch } : {}) }
+}
+
+function eventFor(change: Moved, row: Row | null): ContextWorkWebhookEventName {
+  switch (change.to) {
+    case 'working':
+      return change.from === 'needs-you' ? 'agent.resumed' : 'agent.started'
+    case 'needs-you':
+      return 'agent.needs_input'
+    case 'rest':
+      return 'agent.ended'
+    case 'done': {
+      const outcome = row?.mainAgent?.outcome
+      if (row?.sessionBoundary) {
+        return 'agent.session_boundary'
+      }
+      if (change.transition === 'errored' || outcome === 'failure') {
+        return 'agent.errored'
+      }
+      return row?.interrupted || outcome === 'cancellation' || outcome === 'interruption'
+        ? 'agent.interrupted'
+        : 'agent.finished'
+    }
+  }
+}
+
+function payloadFor(
+  sources: ContextWorkWebhookSources,
+  change: Moved,
+  row: Row | null,
+  event: ContextWorkWebhookEventName
+): { event: ContextWorkWebhookEventName; [field: string]: unknown } {
+  const botId = sources.botOfPane?.(change.paneKey) ?? undefined
+  const workspace = workspaceOf(sources, change.workspace.worktreeId)
+  return {
+    event,
+    actor: {
+      type: row?.orchestration ? 'worker' : botId ? 'bot' : 'agent',
+      agent: row?.agentType,
+      model: row?.model,
+      sessionId: row?.providerSession?.id,
+      orcaSessionId: row?.orcaSessionId ?? undefined,
+      botId,
+      paneKey: change.paneKey,
+      tabId: row?.tabId,
+      terminalHandle: row?.terminalHandle
+    },
+    workspace: {
+      ...workspace,
+      worktreeId: change.workspace.worktreeId,
+      sshHostId: change.workspace.sshHostId ?? undefined,
+      cwd: row?.providerSession?.cwd
+    },
+    transition: { from: change.from, to: change.to, kind: change.transition ?? undefined },
+    state: row && {
+      state: row.state,
+      workingMode: row.workingMode,
+      outcome: row.mainAgent?.outcome,
+      failure: row.mainAgent?.failure,
+      interrupted: row.interrupted,
+      sessionBoundary: row.sessionBoundary,
+      stateStartedAt: iso(row.stateStartedAt),
+      turnStartedAt: iso(row.turnStartedAt),
+      turnEndedAt: iso(row.turnEndedAt),
+      turnEndDisposition: row.turnEndDisposition
+    },
+    activity: row && {
+      prompt: clip(row.prompt),
+      toolName: row.toolName,
+      toolInput: clip(row.toolInput),
+      interactivePrompt: clip(row.interactivePrompt),
+      lastAssistantMessage: clip(row.lastAssistantMessage)
+    },
+    programStatus: row?.programStatus && {
+      ...row.programStatus,
+      observedAt: iso(row.programStatus.observedAt)
+    },
+    orchestration: row?.orchestration,
+    subagents: row?.subagents
+  }
 }
 
 /** Reads CONTEXT_WORK_WEBHOOK_URL once; without it nothing is subscribed. Returns a detach function. */
@@ -60,24 +154,9 @@ export function installContextWorkWebhook(
       if (change.kind !== 'moved') {
         return
       }
-      const event =
-        change.to === 'working' && change.from !== 'working'
-          ? 'worker.started'
-          : change.from === 'working' && change.to === 'done'
-            ? 'worker.finished'
-            : null
-      if (!event) {
-        return
-      }
       const row = sources.transitions.latestRow(change.paneKey)
-      const sessionId = row?.providerSession?.id ?? row?.orcaSessionId ?? undefined
-      const payload: Omit<ContextWorkWebhookPayload, 'at'> = {
-        event,
-        ...(row?.agentType ? { agent: row.agentType } : {}),
-        ...(sessionId ? { sessionId } : {}),
-        ...workspaceOf(sources, change.workspace.worktreeId)
-      }
-      sender.emit(`pane:${change.paneKey}`, payload)
+      const event = eventFor(change, row)
+      sender.emit(`pane:${change.paneKey}`, payloadFor(sources, change, row, event))
     } catch (error) {
       console.warn('[context-work-webhook] skipped a state change', error)
     }

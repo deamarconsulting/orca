@@ -1,12 +1,18 @@
-export type ContextWorkWebhookEventName = 'worker.started' | 'worker.finished'
+export type ContextWorkWebhookEventName =
+  | 'agent.started'
+  | 'agent.resumed'
+  | 'agent.needs_input'
+  | 'agent.finished'
+  | 'agent.errored'
+  | 'agent.interrupted'
+  | 'agent.session_boundary'
+  | 'agent.ended'
 
+/** `event` and `at` are fixed; the rest is the observed row, with absent fields left out. */
 export type ContextWorkWebhookPayload = {
   event: ContextWorkWebhookEventName
   at: string
-  agent?: string
-  sessionId?: string
-  workspacePath?: string
-  branch?: string
+  [field: string]: unknown
 }
 
 const MAX_TRACKED_KEYS = 500
@@ -49,7 +55,10 @@ export class ContextWorkWebhook {
   constructor(private readonly deps: Deps) {}
 
   /** `dedupeKey` names the session: the same event twice in a row for it is sent once. */
-  emit(dedupeKey: string, payload: Omit<ContextWorkWebhookPayload, 'at'>): void {
+  emit(
+    dedupeKey: string,
+    payload: { event: ContextWorkWebhookEventName; [field: string]: unknown }
+  ): void {
     if (this.lastEventByKey.get(dedupeKey) === payload.event) {
       return
     }

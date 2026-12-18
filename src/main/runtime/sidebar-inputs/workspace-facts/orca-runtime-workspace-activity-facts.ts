@@ -27,7 +27,8 @@ export abstract class OrcaRuntimeWithWorkspaceActivityFacts extends OrcaRuntimeW
   protected readonly contextWorkWebhook = installContextWorkWebhook({
     transitions: this.agentTransitions,
     listWorktrees: () => this.resolvedWorktrees.peek()?.worktrees,
-    getFolderWorkspaces: () => this.store?.getFolderWorkspaces?.() ?? []
+    getFolderWorkspaces: () => this.store?.getFolderWorkspaces?.() ?? [],
+    botOfPane: (paneKey) => this.botChatTreeIndex?.botOfPane(paneKey)
   })
 
   getWorkspaceActivityFacts(): WorkspaceActivityFactsSnapshot {
