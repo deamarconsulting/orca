@@ -22,6 +22,16 @@ export function waylandClipboardFingerprint(root, arch) {
   return hash.digest('hex')
 }
 
+// Rootless Docker maps container root to the host user; a numeric uid would be a foreign subuid.
+export function dockerRunUser() {
+  const info = spawnSync('docker', ['info', '--format', '{{.SecurityOptions}}'], {
+    encoding: 'utf8'
+  })
+  return String(info.stdout).includes('rootless')
+    ? '0:0'
+    : `${process.getuid?.() ?? 0}:${process.getgid?.() ?? 0}`
+}
+
 export function linuxNativeToolchainImage(root, docker) {
   const nativeDir = join(root, 'native', 'wayland-clipboard')
   const imageHash = createHash('sha256')
@@ -77,7 +87,7 @@ export function buildWaylandClipboard({
     'run',
     '--rm',
     '--user',
-    `${process.getuid?.() ?? 0}:${process.getgid?.() ?? 0}`,
+    dockerRunUser(),
     '-v',
     `${nativeDir}:/source:ro`,
     '-v',

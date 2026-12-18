@@ -18,7 +18,7 @@ import {
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import glibcVerification from '../linux/verify-linux-glibc-floor.cjs'
-import { linuxNativeToolchainImage } from '../linux/build-wayland-clipboard.mjs'
+import { dockerRunUser, linuxNativeToolchainImage } from '../linux/build-wayland-clipboard.mjs'
 
 const PROVIDER_EXEC_EXECUTABLE = 'orca-provider-exec'
 // Equals the desktop's minimumSystemVersion; the pinned server Node needs a newer macOS anyway.
@@ -182,7 +182,7 @@ export function buildProviderExec({
       'run',
       '--rm',
       '--user',
-      `${process.getuid?.() ?? 0}:${process.getgid?.() ?? 0}`,
+      dockerRunUser(),
       '-v',
       `${nativeDir}:/source:ro`,
       '-v',
