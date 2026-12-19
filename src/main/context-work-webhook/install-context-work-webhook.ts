@@ -165,7 +165,10 @@ export function installContextWorkWebhook(
       const row = sources.transitions.latestRow(change.paneKey)
       if (row) {
         if (lastRows.size >= 500) {
-          lastRows.delete(lastRows.keys().next().value as string)
+          for (const oldest of lastRows.keys()) {
+            lastRows.delete(oldest)
+            break
+          }
         }
         lastRows.set(change.paneKey, row)
       }

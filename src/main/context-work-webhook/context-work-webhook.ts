@@ -65,7 +65,10 @@ export class ContextWorkWebhook {
       return
     }
     if (this.lastEventByKey.size >= MAX_TRACKED_KEYS) {
-      this.lastEventByKey.delete(this.lastEventByKey.keys().next().value as string)
+      for (const oldest of this.lastEventByKey.keys()) {
+        this.lastEventByKey.delete(oldest)
+        break
+      }
     }
     this.lastEventByKey.set(dedupeKey, payload.event)
     // The body is built once, so every retry carries the same eventId for the receiver to dedupe.
