@@ -80,10 +80,33 @@ describe('context work webhook', () => {
     expect((init.headers as Record<string, string>)['x-orca-webhook-secret']).toBe('s3cret')
     expect(JSON.parse(init.body as string)).toEqual({
       event: 'agent.started',
+      eventId: expect.stringMatching(/^[0-9a-f-]{36}$/),
       at: '2026-01-02T03:04:05.000Z',
       agent: 'claude',
       branch: 'feat'
     })
+  })
+
+  it('keeps one eventId across retries and gives a new event another', async () => {
+    let calls = 0
+    const { fetchMock, timers, webhook } = rig(async () => {
+      if (++calls === 1) {
+        throw new Error('ECONNREFUSED')
+      }
+      return { ok: true, status: 204 }
+    })
+    webhook.emit('pane:1', { event: 'agent.started' })
+    await flush()
+    timers[0].callback()
+    await flush()
+    webhook.emit('pane:1', { event: 'agent.finished' })
+    await flush()
+    const ids = fetchMock.mock.calls.map(
+      (call) => JSON.parse((call as unknown as [string, RequestInit])[1].body as string).eventId
+    )
+    expect(ids).toHaveLength(3)
+    expect(ids[0]).toBe(ids[1])
+    expect(ids[2]).not.toBe(ids[0])
   })
 
   it('retries with growing waits, then drops with a log that omits the secret', async () => {

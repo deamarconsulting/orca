@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto'
+
 export type ContextWorkWebhookEventName =
   | 'agent.started'
   | 'agent.resumed'
@@ -66,7 +68,12 @@ export class ContextWorkWebhook {
       this.lastEventByKey.delete(this.lastEventByKey.keys().next().value as string)
     }
     this.lastEventByKey.set(dedupeKey, payload.event)
-    const body = JSON.stringify({ ...payload, at: new Date(this.deps.now()).toISOString() })
+    // The body is built once, so every retry carries the same eventId for the receiver to dedupe.
+    const body = JSON.stringify({
+      ...payload,
+      eventId: randomUUID(),
+      at: new Date(this.deps.now()).toISOString()
+    })
     void this.send(body, payload.event, 0)
   }
 
