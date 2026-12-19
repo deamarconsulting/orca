@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Installs a locally built Linux package as the `orca-serve` user service and can switch back.
 #
-#   install-linux-serve.sh [--build] [--package DIR] [--name NAME] [--dry-run]
+#   install-linux-serve.sh [--build] [--package DIR] [--name NAME] [--webhook-url URL | --no-webhook] [--dry-run]
 #   install-linux-serve.sh --to NAME        # point the service at an installed version (rollback)
 #
-# Steps: verify the package, copy it to ~/.local/opt/orca/NAME, back up the unit, repoint its
-# ExecStart, restart, check the web page answers 200; on failure restore the previous unit.
+# Steps: verify the package, read the webhook secret from 1Password, copy it to ~/.local/opt/orca/NAME,
+# back up the unit, repoint its ExecStart, restart, check the web page answers 200; on failure restore.
 # Never deletes an installed version, so a rollback is only a different path in the unit.
 set -euo pipefail
 
@@ -16,12 +16,15 @@ service="${ORCA_SERVICE:-orca-serve}"
 unit="$HOME/.config/systemd/user/$service.service"
 dropin_dir="$unit.d"
 webhook_env="$HOME/.config/orca/context-work-webhook.env"
+webhook_url="${ORCA_WEBHOOK_URL:-http://context-work.apps.deamarconsulting.com/api/projects/context-work-agents/orca-webhook}"
+secret_ref="${ORCA_WEBHOOK_SECRET_REF:-op://Infraestructura-IaC/context-work-production/ctxw_orca_web_hook_secret}"
+op_token_file="${ORCA_OP_TOKEN_FILE:-$HOME/.config/iac-local-operador/service-account.token}"
 name=""
 to=""
 build=0
 dry=0
 
-usage() { sed -n '2,9p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,8p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 log() { printf '[install] %s\n' "$*"; }
 die() { printf '[install] ERROR: %s\n' "$*" >&2; exit 1; }
 run() { if [ "$dry" = 1 ]; then log "dry-run: $*"; else "$@"; fi; }
@@ -32,6 +35,8 @@ while [ $# -gt 0 ]; do
     --package) package="${2:?--package needs a directory}"; shift ;;
     --name) name="${2:?--name needs a value}"; shift ;;
     --to) to="${2:?--to needs an installed version name}"; shift ;;
+    --webhook-url) webhook_url="${2:?--webhook-url needs a URL}"; shift ;;
+    --no-webhook) webhook_url="" ;;
     --dry-run) dry=1 ;;
     -h | --help) usage; exit 0 ;;
     *) die "unknown option: $1" ;;
@@ -110,19 +115,38 @@ target_dir="$install_root/$name"
 log "package:  $package"
 log "install:  $target_dir"
 log "service:  $service ($bind:$port), now on $current"
+if [ -n "$webhook_url" ]; then log "webhook:  $webhook_url (secret from $secret_ref)"; else log "webhook:  off"; fi
 if [ "$dry" = 1 ]; then
   log "dry-run: would copy, back up the unit, repoint, restart and check http://$bind:$port/"
   exit 0
+fi
+
+secret=""
+if [ -n "$webhook_url" ]; then
+  # Read before touching anything: if 1Password refuses, nothing has changed. The token stays in op's own environment.
+  [ -r "$op_token_file" ] || die "cannot read the 1Password service-account token file: $op_token_file"
+  secret="$(OP_SERVICE_ACCOUNT_TOKEN="$(<"$op_token_file")" op read --no-newline "$secret_ref")" \
+    || die "op could not read the webhook secret (reference: $secret_ref)"
+  [ "${#secret}" -ge 32 ] || die "the webhook secret is empty or shorter than 32 characters"
+  case "$secret" in *[[:space:]]*) die "the webhook secret contains whitespace" ;; esac
 fi
 
 mkdir -p "$install_root"
 cp -a "$package" "$target_dir.partial"
 mv "$target_dir.partial" "$target_dir"
 
-# Optional webhook settings live outside git: create the env file by hand (chmod 600).
-mkdir -p "$dropin_dir"
+mkdir -p "$dropin_dir" "$(dirname "$webhook_env")"
 printf '[Service]\nEnvironmentFile=-%s\n' "${webhook_env/#$HOME/%h}" > "$dropin_dir/context-work-webhook.conf"
-[ -f "$webhook_env" ] || log "no $webhook_env: webhook off (set CONTEXT_WORK_WEBHOOK_URL and CONTEXT_WORK_WEBHOOK_SECRET there to turn it on)"
+if [ -n "$webhook_url" ]; then
+  # The secret goes only into a 0600 file (printf is a builtin, so it never shows in a process list).
+  ( umask 077
+    printf 'CONTEXT_WORK_WEBHOOK_URL=%s\nCONTEXT_WORK_WEBHOOK_SECRET=%s\n' "$webhook_url" "$secret" > "$webhook_env.new" )
+  mv "$webhook_env.new" "$webhook_env"
+  secret=""
+  log "webhook env written to $webhook_env (mode 600)"
+else
+  log "webhook off: $webhook_env left as it was"
+fi
 
 previous="${current#%h/.local/opt/orca/}"
 previous="${previous%/orca-ide}"
