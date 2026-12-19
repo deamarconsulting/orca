@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { basename, dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { runProcessSync } from '@orca/process-host'
-import { linuxNativeToolchainImage } from './linux/build-wayland-clipboard.mjs'
+import { dockerRunUser, linuxNativeToolchainImage } from './linux/build-wayland-clipboard.mjs'
 import glibcVerification from './linux/verify-linux-glibc-floor.cjs'
 import { MACOS_DEPLOYMENT_TARGET } from './posix/build-provider-exec.mjs'
 
@@ -74,7 +74,7 @@ export function buildWorktreeCowClone(
       'run',
       '--rm',
       '--user',
-      `${process.getuid?.() ?? 0}:${process.getgid?.() ?? 0}`,
+      dockerRunUser(),
       '-v',
       `${dirname(source)}:/source:ro`,
       '-v',
